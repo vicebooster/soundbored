@@ -25,6 +25,8 @@ defmodule SoundboardWeb.SettingsLiveTest do
   test "can create and revoke tokens via live view", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/settings")
 
+    view |> element("#settings-tab-api") |> render_click()
+
     # Create token
     view
     |> element("form[phx-submit=\"create_token\"]")
@@ -46,7 +48,9 @@ defmodule SoundboardWeb.SettingsLiveTest do
   test "shows persisted tokens after reload", %{conn: conn, user: user} do
     {:ok, _raw, _token} = ApiTokens.generate_token(user, %{label: "Saved token"})
 
-    {:ok, _view, html} = live(conn, "/settings")
+    {:ok, view, _html} = live(conn, "/settings")
+    view |> element("#settings-tab-api") |> render_click()
+    html = render(view)
 
     # Token label is always visible; raw value is not shown after the creation session
     assert html =~ "Saved token"
@@ -63,7 +67,9 @@ defmodule SoundboardWeb.SettingsLiveTest do
   end
 
   test "shows upload API documentation", %{conn: conn} do
-    {:ok, _view, html} = live(conn, "/settings")
+    {:ok, view, _html} = live(conn, "/settings")
+    view |> element("#settings-tab-api") |> render_click()
+    html = render(view)
 
     assert html =~ "POST /api/sounds"
     assert html =~ "Upload local file (multipart/form-data)"
@@ -71,5 +77,18 @@ defmodule SoundboardWeb.SettingsLiveTest do
     assert html =~ "tags[]"
     assert html =~ "is_join_sound"
     assert html =~ "is_leave_sound"
+  end
+
+  test "switches between appearance, API, and YouTube settings", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/settings")
+
+    assert has_element?(view, "#settings-panel-appearance")
+    refute has_element?(view, "#settings-panel-youtube")
+
+    view |> element("#settings-tab-youtube") |> render_click()
+
+    assert has_element?(view, "#settings-panel-youtube")
+    assert has_element?(view, "#youtube-cookie-paste")
+    assert has_element?(view, "form[phx-submit='save_cookies_upload']")
   end
 end

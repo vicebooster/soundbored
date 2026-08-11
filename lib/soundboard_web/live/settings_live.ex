@@ -3,6 +3,7 @@ defmodule SoundboardWeb.SettingsLive do
   use SoundboardWeb.Live.Support.PresenceLive
   alias Soundboard.Accounts.ApiTokens
   alias Soundboard.PublicURL
+  alias Soundboard.YouTube.Cookies
 
   @impl true
   def mount(_params, session, socket) do
@@ -11,9 +12,17 @@ defmodule SoundboardWeb.SettingsLive do
       |> mount_presence(session)
       |> assign(:current_path, "/settings")
       |> assign(:current_user, get_user_from_session(session))
+      |> assign(:settings_tab, "appearance")
       |> assign(:tokens, [])
       |> assign(:new_token, nil)
       |> assign(:base_url, PublicURL.current())
+      |> assign(:cookie_status, Cookies.status())
+      |> assign(:cookie_paste, "")
+      |> allow_upload(:youtube_cookies,
+        accept: ~w(.txt text/plain),
+        max_entries: 1,
+        max_file_size: 1_000_000
+      )
 
     {:ok, load_tokens(socket)}
   end
@@ -33,6 +42,7 @@ defmodule SoundboardWeb.SettingsLive do
       {:ok, raw, _token} ->
         {:noreply,
          socket
+         |> assign(:settings_tab, "api")
          |> assign(:new_token, raw)
          |> load_tokens()}
 
@@ -50,6 +60,73 @@ defmodule SoundboardWeb.SettingsLive do
       {:error, _} -> {:noreply, put_flash(socket, :error, "Failed to revoke token")}
     end
   end
+
+  def handle_event("select_settings_tab", %{"tab" => tab}, socket) do
+    {:noreply, assign(socket, :settings_tab, normalize_tab(tab))}
+  end
+
+  def handle_event("update_cookie_paste", %{"cookies" => cookies}, socket) do
+    {:noreply, assign(socket, :cookie_paste, cookies)}
+  end
+
+  def handle_event("save_cookies_paste", %{"cookies" => cookies}, socket) do
+    case Cookies.save(cookies) do
+      {:ok, status} ->
+        {:noreply,
+         socket
+         |> assign(:cookie_status, status)
+         |> assign(:cookie_paste, "")
+         |> put_flash(:info, "YouTube cookies saved and validated")}
+
+      {:error, reason} ->
+        {:noreply, put_flash(socket, :error, reason)}
+    end
+  end
+
+  def handle_event("save_cookies_upload", _params, socket) do
+    results =
+      consume_uploaded_entries(socket, :youtube_cookies, fn %{path: path}, _entry ->
+        save_uploaded_cookies(path)
+      end)
+
+    case results do
+      [{:saved, status} | _] ->
+        {:noreply,
+         socket
+         |> assign(:cookie_status, status)
+         |> put_flash(:info, "YouTube cookies uploaded and validated")}
+
+      [{:error, reason} | _] ->
+        {:noreply, put_flash(socket, :error, reason)}
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "Please choose a cookies.txt file to upload")}
+    end
+  end
+
+  def handle_event("clear_cookies", _params, socket) do
+    Cookies.clear()
+
+    {:noreply,
+     socket
+     |> assign(:cookie_status, Cookies.status())
+     |> put_flash(:info, "YouTube cookies cleared")}
+  end
+
+  def handle_event("validate_cookies_upload", _params, socket), do: {:noreply, socket}
+
+  defp save_uploaded_cookies(path) do
+    case File.read(path) do
+      {:ok, contents} -> normalize_cookie_save(Cookies.save(contents))
+      {:error, reason} -> {:ok, {:error, "Failed to read upload: #{inspect(reason)}"}}
+    end
+  end
+
+  defp normalize_cookie_save({:ok, status}), do: {:ok, {:saved, status}}
+  defp normalize_cookie_save({:error, reason}), do: {:ok, {:error, reason}}
+
+  defp normalize_tab(tab) when tab in ["appearance", "api", "youtube"], do: tab
+  defp normalize_tab(_tab), do: "appearance"
 
   defp load_tokens(%{assigns: %{current_user: nil}} = socket), do: socket
 
@@ -69,7 +146,45 @@ defmodule SoundboardWeb.SettingsLive do
         Settings
       </h1>
 
-      <section aria-labelledby="appearance-heading" class="space-y-4">
+      <nav
+        id="settings-tabs"
+        class="theme-settings-tabs flex flex-wrap gap-2 border-b border-line"
+        role="tablist"
+        aria-label="Settings sections"
+      >
+        <%= for {tab, label} <- [
+              {"appearance", "Appearance"},
+              {"api", "API"},
+              {"youtube", "YouTube"}
+            ] do %>
+          <button
+            id={"settings-tab-#{tab}"}
+            type="button"
+            role="tab"
+            aria-selected={@settings_tab == tab}
+            aria-controls={"settings-panel-#{tab}"}
+            phx-click="select_settings_tab"
+            phx-value-tab={tab}
+            class={[
+              "theme-settings-tab -mb-px border-b-2 px-4 py-3 text-sm font-semibold transition-colors",
+              @settings_tab == tab &&
+                "theme-settings-tab-active border-accent bg-surface text-ink",
+              @settings_tab != tab &&
+                "border-transparent text-muted hover:border-line hover:text-ink"
+            ]}
+          >
+            {label}
+          </button>
+        <% end %>
+      </nav>
+
+      <section
+        :if={@settings_tab == "appearance"}
+        id="settings-panel-appearance"
+        role="tabpanel"
+        aria-labelledby="settings-tab-appearance"
+        class="space-y-4"
+      >
         <header class="space-y-1">
           <h2 id="appearance-heading" class="font-display text-xl font-semibold text-ink">
             Appearance
@@ -122,7 +237,13 @@ defmodule SoundboardWeb.SettingsLive do
         </div>
       </section>
 
-      <section aria-labelledby="api-tokens-heading" class="space-y-6">
+      <section
+        :if={@settings_tab == "api"}
+        id="settings-panel-api"
+        role="tabpanel"
+        aria-labelledby="settings-tab-api"
+        class="space-y-6"
+      >
         <header class="space-y-2">
           <h2 id="api-tokens-heading" class="font-display text-xl font-semibold text-ink">
             API Tokens
@@ -337,6 +458,96 @@ defmodule SoundboardWeb.SettingsLive do
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section
+        :if={@settings_tab == "youtube"}
+        id="settings-panel-youtube"
+        role="tabpanel"
+        aria-labelledby="settings-tab-youtube"
+        class="space-y-4"
+      >
+        <header class="space-y-2">
+          <h2
+            id="youtube-cookies-heading"
+            class="font-display text-xl font-semibold text-ink"
+          >
+            YouTube Cookies
+          </h2>
+          <p class="text-sm text-muted">
+            Optional Netscape <code class="font-mono">cookies.txt</code> for age-restricted or
+            members-only videos. Cookies are validated with yt-dlp before they are saved.
+          </p>
+        </header>
+
+        <div class="space-y-5 rounded-theme border border-line bg-surface p-5 shadow-theme">
+          <div class="flex items-center justify-between gap-4 text-sm">
+            <%= if @cookie_status.present? do %>
+              <span class="font-medium text-green-700 dark:text-green-400">
+                Cookies on file
+                <%= if @cookie_status.validated_at do %>
+                  <span class="font-normal text-muted">
+                    — validated {@cookie_status.validated_at}
+                  </span>
+                <% end %>
+              </span>
+              <button
+                type="button"
+                phx-click="clear_cookies"
+                class="text-red-600 dark:text-red-400 hover:underline"
+              >
+                Clear Cookies
+              </button>
+            <% else %>
+              <span class="text-amber-700 dark:text-amber-400">
+                No cookies saved — public videos only
+              </span>
+            <% end %>
+          </div>
+
+          <form phx-submit="save_cookies_paste" class="space-y-3">
+            <label
+              for="youtube-cookie-paste"
+              class="block text-sm font-medium text-ink"
+            >
+              {if @cookie_status.present?, do: "Replace cookies.txt", else: "Paste cookies.txt"}
+            </label>
+            <textarea
+              id="youtube-cookie-paste"
+              name="cookies"
+              rows="7"
+              phx-change="update_cookie_paste"
+              placeholder="# Netscape HTTP Cookie File"
+              class="block w-full rounded-theme border-line bg-surface-muted font-mono text-xs text-ink shadow-inner placeholder:text-muted focus:border-accent focus:ring-accent"
+            >{@cookie_paste}</textarea>
+            <button
+              type="submit"
+              class="rounded-theme bg-accent px-4 py-2 font-medium text-accent-contrast hover:brightness-110"
+            >
+              Save pasted cookies
+            </button>
+          </form>
+
+          <form
+            phx-submit="save_cookies_upload"
+            phx-change="validate_cookies_upload"
+            class="space-y-3 border-t border-line pt-5"
+          >
+            <label class="block text-sm font-medium text-ink">
+              Or upload cookies.txt
+            </label>
+            <.live_file_input
+              upload={@uploads.youtube_cookies}
+              class="block w-full text-sm text-muted file:mr-4 file:rounded-theme file:border-0 file:bg-surface-raised file:px-3 file:py-2 file:text-ink"
+            />
+            <button
+              type="submit"
+              class="rounded-theme border border-line bg-surface-raised px-4 py-2 font-medium text-ink hover:brightness-105"
+            >
+              Upload cookies
+            </button>
+          </form>
         </div>
       </section>
     </div>

@@ -183,3 +183,19 @@
 [data-theme="retro"] .theme-toast-close {
   @apply text-ink hover:text-accent;
 }
+
+[data-theme="retro"] .theme-settings-tabs {
+  @apply gap-0 border-2 border-line bg-canvas;
+}
+
+[data-theme="retro"] .theme-settings-tab {
+  @apply m-0 flex-1 border-0 border-r-2 border-line px-4 py-2 font-bold uppercase tracking-[0.14em];
+}
+
+[data-theme="retro"] .theme-settings-tab:last-child {
+  @apply border-r-0;
+}
+
+[data-theme="retro"] .theme-settings-tab-active {
+  @apply bg-accent text-white;
+}

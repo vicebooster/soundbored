@@ -221,6 +221,23 @@
   @apply text-muted hover:text-ink;
 }
 
+[data-theme="desk"] .theme-settings-tabs {
+  @apply gap-1 rounded-theme border border-line bg-surface-muted p-1 shadow-inner;
+}
+
+[data-theme="desk"] .theme-settings-tab {
+  @apply m-0 rounded-theme border border-transparent px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em];
+}
+
+[data-theme="desk"] .theme-settings-tab-active {
+  @apply border-line bg-surface-raised text-ink shadow-sm;
+}
+
+[data-theme="desk"] .theme-settings-tab-active::before {
+  content: "";
+  @apply mr-2 inline-block h-[5px] w-[5px] rounded-full bg-accent shadow-[0_0_6px_rgb(var(--color-accent))];
+}
+
 @media (min-width: 1024px) {
   [data-theme="desk"] .theme-sound-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

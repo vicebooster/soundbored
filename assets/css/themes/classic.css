@@ -22,3 +22,7 @@
 
 [data-theme="classic"] .theme-toast-info { @apply border-l-accent; }
 [data-theme="classic"] .theme-toast-error { @apply border-l-red-500; }
+
+[data-theme="classic"] .theme-settings-tab-active {
+  @apply bg-surface-raised shadow-inner;
+}
