@@ -1,5 +1,5 @@
-<div class="mx-auto max-w-5xl space-y-6 px-4 py-8 text-ink">
-  <div class="flex items-center justify-between gap-4">
+<div class="mx-auto grid max-w-5xl gap-6 px-4 py-8 text-ink lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,2fr)]">
+  <div class="flex items-center justify-between gap-4 lg:col-span-2">
     <div>
       <h1 class="font-display text-3xl font-bold text-ink desk:uppercase desk:tracking-[0.14em] retro:italic">
         Video
@@ -22,7 +22,7 @@
     <% end %>
   </div>
 
-  <form phx-submit="play_video" class="flex flex-col sm:flex-row gap-3">
+  <form phx-submit="play_video" class="flex flex-col gap-3 sm:flex-row lg:col-span-2">
     <input
       type="url"
       name="url"
@@ -40,7 +40,10 @@
     </button>
   </form>
 
-  <div class="overflow-hidden rounded-theme border border-line bg-surface shadow-theme">
+  <div
+    id="video-pane"
+    class="overflow-hidden rounded-theme border border-line bg-surface shadow-theme lg:col-start-2 lg:row-start-3"
+  >
     <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
       <div class="min-w-0">
         <div class="text-sm text-muted">
@@ -121,7 +124,10 @@
     </div>
   </div>
 
-  <section class="overflow-hidden rounded-theme border border-line bg-surface shadow-theme">
+  <section
+    id="video-queue"
+    class="overflow-hidden rounded-theme border border-line bg-surface shadow-theme lg:sticky lg:top-20 lg:col-start-1 lg:row-start-3 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
+  >
     <div class="flex items-center justify-between border-b border-line px-4 py-3">
       <h2 class="font-display text-lg font-semibold text-ink">
         Up next
@@ -147,7 +153,7 @@
     <% else %>
       <ol class="divide-y divide-line">
         <%= for {item, index} <- Enum.with_index(@video_queue, 1) do %>
-          <li class="px-4 py-3 flex items-center justify-between gap-3">
+          <li class="flex flex-col gap-3 px-4 py-3">
             <div class="min-w-0 flex items-start gap-3">
               <span class="mt-0.5 w-5 shrink-0 font-mono text-xs text-muted">{index}</span>
               <span
@@ -206,7 +212,7 @@
               </div>
             </div>
             <%= if host?(@video_session, @current_user) do %>
-              <div class="flex items-center gap-3 shrink-0">
+              <div class="flex shrink-0 items-center gap-3 self-end">
                 <button
                   type="button"
                   phx-click="play_queued_video"
