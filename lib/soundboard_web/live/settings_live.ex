@@ -18,6 +18,7 @@ defmodule SoundboardWeb.SettingsLive do
       |> assign(:base_url, PublicURL.current())
       |> assign(:cookie_status, Cookies.status())
       |> assign(:cookie_paste, "")
+      |> assign(:cookie_input_tab, "paste")
       |> allow_upload(:youtube_cookies,
         accept: ~w(.txt text/plain),
         max_entries: 1,
@@ -63,6 +64,10 @@ defmodule SoundboardWeb.SettingsLive do
 
   def handle_event("select_settings_tab", %{"tab" => tab}, socket) do
     {:noreply, assign(socket, :settings_tab, normalize_tab(tab))}
+  end
+
+  def handle_event("select_cookie_input_tab", %{"tab" => tab}, socket) do
+    {:noreply, assign(socket, :cookie_input_tab, normalize_cookie_input_tab(tab))}
   end
 
   def handle_event("update_cookie_paste", %{"cookies" => cookies}, socket) do
@@ -127,6 +132,9 @@ defmodule SoundboardWeb.SettingsLive do
 
   defp normalize_tab(tab) when tab in ["appearance", "api", "youtube"], do: tab
   defp normalize_tab(_tab), do: "appearance"
+
+  defp normalize_cookie_input_tab(tab) when tab in ["paste", "upload"], do: tab
+  defp normalize_cookie_input_tab(_tab), do: "paste"
 
   defp load_tokens(%{assigns: %{current_user: nil}} = socket), do: socket
 
@@ -506,48 +514,89 @@ defmodule SoundboardWeb.SettingsLive do
             <% end %>
           </div>
 
-          <form phx-submit="save_cookies_paste" class="space-y-3">
-            <label
-              for="youtube-cookie-paste"
-              class="block text-sm font-medium text-ink"
-            >
-              {if @cookie_status.present?, do: "Replace cookies.txt", else: "Paste cookies.txt"}
-            </label>
-            <textarea
-              id="youtube-cookie-paste"
-              name="cookies"
-              rows="7"
-              phx-change="update_cookie_paste"
-              placeholder="# Netscape HTTP Cookie File"
-              class="block w-full rounded-theme border-line bg-surface-muted font-mono text-xs text-ink shadow-inner placeholder:text-muted focus:border-accent focus:ring-accent"
-            >{@cookie_paste}</textarea>
-            <button
-              type="submit"
-              class="rounded-theme bg-accent px-4 py-2 font-medium text-accent-contrast hover:brightness-110"
-            >
-              Save pasted cookies
-            </button>
-          </form>
-
-          <form
-            phx-submit="save_cookies_upload"
-            phx-change="validate_cookies_upload"
-            class="space-y-3 border-t border-line pt-5"
+          <nav
+            id="youtube-cookie-input-tabs"
+            class="flex border-b border-line"
+            role="tablist"
+            aria-label="Cookie input method"
           >
-            <label class="block text-sm font-medium text-ink">
-              Or upload cookies.txt
-            </label>
-            <.live_file_input
-              upload={@uploads.youtube_cookies}
-              class="block w-full text-sm text-muted file:mr-4 file:rounded-theme file:border-0 file:bg-surface-raised file:px-3 file:py-2 file:text-ink"
-            />
-            <button
-              type="submit"
-              class="rounded-theme border border-line bg-surface-raised px-4 py-2 font-medium text-ink hover:brightness-105"
+            <%= for {tab, label} <- [{"paste", "Paste"}, {"upload", "Upload"}] do %>
+              <button
+                id={"youtube-cookie-tab-#{tab}"}
+                type="button"
+                role="tab"
+                aria-selected={@cookie_input_tab == tab}
+                aria-controls={"youtube-cookie-panel-#{tab}"}
+                phx-click="select_cookie_input_tab"
+                phx-value-tab={tab}
+                class={[
+                  "-mb-px border-b-2 px-4 py-2 text-sm font-semibold transition-colors",
+                  @cookie_input_tab == tab && "border-accent text-ink",
+                  @cookie_input_tab != tab &&
+                    "border-transparent text-muted hover:border-line hover:text-ink"
+                ]}
+              >
+                {label}
+              </button>
+            <% end %>
+          </nav>
+
+          <div
+            :if={@cookie_input_tab == "paste"}
+            id="youtube-cookie-panel-paste"
+            role="tabpanel"
+            aria-labelledby="youtube-cookie-tab-paste"
+          >
+            <form phx-submit="save_cookies_paste" class="space-y-3">
+              <label
+                for="youtube-cookie-paste"
+                class="block text-sm font-medium text-ink"
+              >
+                {if @cookie_status.present?, do: "Replace cookies.txt", else: "Paste cookies.txt"}
+              </label>
+              <textarea
+                id="youtube-cookie-paste"
+                name="cookies"
+                rows="7"
+                phx-change="update_cookie_paste"
+                placeholder="# Netscape HTTP Cookie File"
+                class="block w-full rounded-theme border-line bg-surface-muted font-mono text-xs text-ink shadow-inner placeholder:text-muted focus:border-accent focus:ring-accent"
+              >{@cookie_paste}</textarea>
+              <button
+                type="submit"
+                class="rounded-theme bg-accent px-4 py-2 font-medium text-accent-contrast hover:brightness-110"
+              >
+                Save pasted cookies
+              </button>
+            </form>
+          </div>
+
+          <div
+            :if={@cookie_input_tab == "upload"}
+            id="youtube-cookie-panel-upload"
+            role="tabpanel"
+            aria-labelledby="youtube-cookie-tab-upload"
+          >
+            <form
+              phx-submit="save_cookies_upload"
+              phx-change="validate_cookies_upload"
+              class="space-y-3"
             >
-              Upload cookies
-            </button>
-          </form>
+              <label class="block text-sm font-medium text-ink">
+                Upload cookies.txt
+              </label>
+              <.live_file_input
+                upload={@uploads.youtube_cookies}
+                class="block w-full text-sm text-muted file:mr-4 file:rounded-theme file:border-0 file:bg-surface-raised file:px-3 file:py-2 file:text-ink"
+              />
+              <button
+                type="submit"
+                class="rounded-theme border border-line bg-surface-raised px-4 py-2 font-medium text-ink hover:brightness-105"
+              >
+                Upload cookies
+              </button>
+            </form>
+          </div>
         </div>
       </section>
     </div>

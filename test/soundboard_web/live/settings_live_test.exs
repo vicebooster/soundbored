@@ -88,7 +88,21 @@ defmodule SoundboardWeb.SettingsLiveTest do
     view |> element("#settings-tab-youtube") |> render_click()
 
     assert has_element?(view, "#settings-panel-youtube")
+    assert has_element?(view, "#youtube-cookie-input-tabs")
+    assert has_element?(view, "#youtube-cookie-tab-paste[aria-selected='true']")
     assert has_element?(view, "#youtube-cookie-paste")
+    refute has_element?(view, "form[phx-submit='save_cookies_upload']")
+
+    view |> element("#youtube-cookie-tab-upload") |> render_click()
+
+    assert has_element?(view, "#youtube-cookie-tab-upload[aria-selected='true']")
+    assert has_element?(view, "#youtube-cookie-panel-upload")
     assert has_element?(view, "form[phx-submit='save_cookies_upload']")
+    refute has_element?(view, "#youtube-cookie-paste")
+
+    view |> element("#youtube-cookie-tab-paste") |> render_click()
+
+    assert has_element?(view, "#youtube-cookie-panel-paste")
+    assert has_element?(view, "#youtube-cookie-paste")
   end
 end
